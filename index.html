@@ -6,7 +6,7 @@
 <section><h1>GATE CHANGE</h1><button id="play">▶ PLAY FREE</button></section>
 <section><span id="score">000000</span><span id="combo">0× COMBO</span><span id="life">MIC ♥♥♥♥♥</span></section>
 <canvas width="800" height="520" id="screenGame"></canvas><nav></nav>
-<footer><small>Hit the arrows on the line. Use WASD, arrow keys or tap. Keep singing before security cuts your mic!</small><button id="buy">Try hour pass</button></footer>
+<footer><small>Dodge each guard or traveler by hitting their arrow on the line. Use WASD, arrow keys or tap. Keep singing before security cuts your mic!</small><button id="buy">Try hour pass</button></footer>
 <script>
 const c=screenGame.getContext('2d'),colors=['#ff5576','#42dafa','#ffda34','#73eb86'],ar=['←','↓','↑','→'],words=['I missed my flight','But found this mic','My bags went west','I’m east tonight','The gate has changed','The line is long','You can’t delay','My boarding song','My seat is small','My voice is huge','The guard says stop','I change the tune','Last call for me','The doors are tight','One final beat','I fly tonight'].map(x=>x.split(' '));
 let ac,start,notes=[],running=false,hp=5,points=0,chain=0,msg='READY FOR TAKEOFF?',until=0,next=0,move=0,end='',beat=.5;
@@ -17,14 +17,45 @@ function update(){score.textContent=String(points).padStart(6,'0');combo.textCon
 function finish(s){running=false;end=s+'   /   '+points+' PTS';play.textContent='↻ REPLAY';ac.close()}
 play.onclick=()=>{if(running)return;ac=new AudioContext();ac.resume();start=ac.currentTime+1.5;next=-6;hp=5;points=chain=0;end='';until=-5;notes=[];for(let i=0;i<64;i++){notes.push({t:i,l:[0,1,2,3,2,0,3,1,1,3,0,2][i%12]});if(i>=24&&i%4===2)notes.push({t:i+.5,l:(i+1)%4})}running=true;play.textContent='ON AIR';update()}
 function miss(){chain=0;hp--;msg=hp%2?'KEEP IT DOWN!':'SECURITY!';until=time()+.8;update()}
-function hit(l){if(!running)return;let t=time(),n=notes.filter(n=>!n.done&&n.l===l&&Math.abs(n.t-t)<.34).sort((a,b)=>Math.abs(a.t-t)-Math.abs(b.t-t))[0];if(!n){if(t>=0)miss();return}n.done=true;move=l;let perfect=Math.abs(n.t-t)<.17;points+=(perfect?100:50)+5*chain++;msg=perfect?'PERFECT!':'GOOD!';until=t+.65;tone(440*2**([0,3,7,10][l]/12),ac.currentTime,.18,'sine',.16);update()}
+function hit(l){if(!running)return;let t=time(),n=notes.filter(n=>!n.done&&n.l===l&&Math.abs(n.t-t)<.34).sort((a,b)=>Math.abs(a.t-t)-Math.abs(b.t-t))[0];if(!n){if(t>=0)miss();return}n.done=true;n.saved=t;move=l;let perfect=Math.abs(n.t-t)<.17;points+=(perfect?100:50)+5*chain++;msg=perfect?'PERFECT!':'GOOD!';until=t+.65;tone(440*2**([0,3,7,10][l]/12),ac.currentTime,.18,'sine',.16);update()}
 ar.forEach((a,i)=>{let b=document.createElement('button');b.style.background=colors[i];b.textContent=a+'  '+'ASWD'[i];b.onpointerdown=e=>{e.preventDefault();hit(i)};document.querySelector('nav').append(b)})
 onkeydown=e=>{let i=['ArrowLeft','ArrowDown','ArrowUp','ArrowRight'].indexOf(e.key);if(i<0)i='aswd'.indexOf(e.key.toLowerCase());if(i>=0){e.preventDefault();if(!e.repeat)hit(i)}else if(e.code==='Space'&&!running){e.preventDefault();play.click()}}
 buy.onclick=()=>{if(+localStorage.expiry>Date.now())return;localStorage.expiry=Date.now()+3600000;clock()}
 function clock(){let s=Math.ceil((+localStorage.expiry-Date.now())/1000);if(s>0){pass.textContent='DEMO PASS · '+Math.floor(s/60)+'m '+s%60+'s';buy.textContent='Group pass active'}else{pass.textContent='GROUP PASS · $3 / HOUR · DEMO';buy.textContent='Try hour pass'}}clock();setInterval(clock,1000)
+function actor(x,y,kind,face,pose,walk){
+ c.save();c.translate(x,y);c.scale(face*4,4);
+ const ink='#151521',skin=kind===2?'#bd7549':'#ffbd87',shirt=['#ffda34','#2046a0','#e44544'][kind];
+ const box=(x,y,w,h,k)=>rect(x,y,w,h,k);
+ if(pose===1)c.scale(1,.67);
+ c.rotate(pose===0?-.32:pose===3?.32:0);
+ box(-6,-11,12,9,ink);box(-5,-10,10,7,shirt);
+ for(let f of [-1,1]){let u=f*3+f*walk;box(u-2,-4,4,4,ink);box(u-2,-1,5,1,'white')}
+ box(-6,-21,12,11,ink);box(-4,-19,9,8,skin);box(3,-17,1,2,ink);box(3,-13,2,1,ink);
+ box(-6,-20,4,6,ink);box(-5,-21,10,3,ink);
+ if(kind===1){box(-7,-23,13,4,ink);box(-6,-22,11,2,'#2458cf');box(4,-20,5,1,ink);box(2,-22,2,2,'gold');box(2,-9,2,2,'gold')}
+ if(kind===2){box(-12,-6,6,6,ink);box(-11,-5,4,4,'#ff8248');box(-10,-9,1,4,ink)}
+ box(4,-9,5,3,skin);
+ if(!kind){box(-7,-19,3,6,'#175aff');box(-5,-22,10,2,'#175aff');box(8,-13,2,7,ink);box(7,-15,4,4,ink);box(8,-15,2,1,'white');box(-8,-8,4,3,skin)}
+ c.restore()
+}
+function stage(t,p){
+ rect(0,134,800,10,'#151521');rect(0,134,800,3,'#ffda34');
+ for(let x=0;x<800;x+=40)rect(x,138,16,2,'#777');
+ let pose=running&&chain&&t<until-.17?move:-1;
+ actor(400,134-(pose===2?27:Math.max(0,p)*4),0,pose===0?-1:1,pose,pose<0?0:2);
+ if(chain&&running)txt('♫',453,62+p*8,32,'#164aff');
+ if(!running){actor(208,134,1,1,-1,1);actor(591,134,2,-1,-1,1);return}
+ for(let n of notes){let dt=n.t-t,side=n.l<2?-1:1,age=t-n.saved;
+ if(n.saved!==undefined&&age<.55){txt('+'+(chain>0?'♪':'★'),400+side*(76+age*180),98-age*115,35,'#164aff');continue}
+ if(n.done||dt>2.1)continue;
+ let x=400+side*(59+Math.max(0,dt)*176);
+ actor(x,134-Math.abs(p)*4,n.l%2+1,-side,-1,Math.round(p*2));
+ rect(x-19,2,38,35,'#151521');txt(ar[n.l],x,29,33,colors[n.l])
+ }
+}
 function draw(){requestAnimationFrame(draw);let t=time(),p=Math.sin(t*Math.PI*2);if(running){while(next<128&&next/2<t+.3)music(next++);for(let n of notes)if(running&&!n.done&&n.t<t-.34){n.done=true;miss()}if(running&&t>64)finish('YOU BOARDED!')}
 rect(0,0,800,520,'#151521');rect(0,0,800,143,'#99d9ff');for(let x=0;x<800;x+=160){rect(x,111,160,32,'#bbc4d1');rect(x,0,7,143,'#303747')}txt('✈',620-(t*5)%400,65,58,'#fff');rect(19,14,136,42,'#151521');txt('↗  B12',87,45,30,'#ffda34');
-let d=hp*41+49;txt('👮',400-d,129,74);txt('🧳',435+d,134,50);txt('😠',400+d,126,63);txt('🪿',400+(move-1.5)*9,122+p*7,99,'#111');txt('🎤',449,98+p*7,43);
+stage(t,p);
 let j=Math.max(0,Math.min(15,Math.floor(t/4))),line=words[j];c.font='900 39px Arial';let x=(800-c.measureText(line.join(' ')).width)/2;line.forEach((w,i)=>{let width=c.measureText(w).width;txt(w,x+width/2,186,39,i<=t%4?'#ffda34':'white');x+=width+c.measureText(' ').width});
 for(let i=0;i<4;i++){rect(i*200+2,209,196,311,'#252637');rect(i*200,455,200,4,colors[i]);txt(ar[i],100+i*200,480,76,'#858599')}
 c.save();c.beginPath();c.rect(0,209,800,311);c.clip();for(let n of running?notes:[{t:-2,l:0},{t:-1.5,l:1},{t:-1,l:2},{t:-.5,l:3}]){let y=456-(n.t-t)*100;if(!n.done&&y>170&&y<540){let x=100+n.l*200;rect(x-43,y-32,86,64,colors[n.l]);txt(ar[n.l],x,y+20,69,'#111')}}c.restore();
